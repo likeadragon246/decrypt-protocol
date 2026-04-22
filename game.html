@@ -1,0 +1,1090 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Decrypt Protocol</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700&display=swap" rel="stylesheet">
+<style>
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    :root{
+      --bg:#0a0c0f;--panel:#0f1318;--border:#1e2a38;
+      --accent:#00e5b4;--accent-dim:#00a882;--accent-glow:rgba(0,229,180,0.15);
+      --danger:#ff4c4c;--danger-glow:rgba(255,76,76,0.12);
+      --warn:#e8a020;--warn-glow:rgba(232,160,32,0.15);--warn-dim:#b07010;
+      --purple:#a855f7;--purple-glow:rgba(168,85,247,0.15);--purple-dim:#7c3aed;
+      --blue:#38bdf8;--blue-glow:rgba(56,189,248,0.15);--blue-dim:#0284c7;
+      --text:#c8d8e8;--muted:#4a6070;--scan:rgba(0,229,180,0.03);
+    }
+    html,body{height:100%;background:var(--bg);color:var(--text);font-family:'Share Tech Mono',monospace;overflow-x:hidden}
+    body::before{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,var(--scan) 2px,var(--scan) 4px);pointer-events:none;z-index:100}
+    body::after{content:'';position:fixed;inset:0;background:radial-gradient(ellipse at center,transparent 50%,rgba(0,0,0,0.75) 100%);pointer-events:none;z-index:99}
+
+    .screen{display:none;min-height:100vh;align-items:center;justify-content:center;padding:2rem 1rem}
+    .screen.active{display:flex}
+
+    /* ==================== HACKING TERMINAL MAIN MENU ==================== */
+    .main-menu{
+        text-align:center; max-width:720px; width:100%;
+        border:2px solid var(--border);
+        background:rgba(15,19,24,0.95);
+        padding:3rem 2.5rem;
+        box-shadow:0 0 60px rgba(0,229,180,0.08), inset 0 0 80px rgba(0,0,0,0.6);
+        position:relative;
+    }
+    .terminal-header{
+        position:absolute; top:0; left:0; right:0;
+        background:#0a0c0f; border-bottom:2px solid var(--accent-dim);
+        padding:8px 16px; font-size:12px; display:flex;
+        justify-content:space-between; align-items:center; color:var(--muted);
+    }
+    .terminal-header .status{
+        color:var(--danger); animation:blink 1.2s step-end infinite;
+    }
+
+    .logo{
+        font-family:'Orbitron',sans-serif; font-size:58px; font-weight:700;
+        letter-spacing:0.3em; color:var(--accent);
+        text-shadow:0 0 30px var(--accent-glow), 0 0 60px rgba(0,229,180,0.3);
+        margin:2.5rem 0 1rem; animation:flicker 4s infinite alternate;
+    }
+
+    .system-info{
+        font-size:13px; color:var(--muted); letter-spacing:0.25em;
+        margin-bottom:2.5rem; text-transform:uppercase;
+    }
+
+    .subtitle{
+        font-size:15px; letter-spacing:0.35em; color:var(--warn);
+        margin-bottom:3.5rem; text-transform:uppercase; font-weight:700;
+    }
+
+    .menu-btn{
+        font-family:'Share Tech Mono',monospace; font-size:15px;
+        letter-spacing:0.2em; background:transparent; border:2px solid var(--accent-dim);
+        color:var(--accent); padding:16px 52px; margin:14px 0; cursor:pointer;
+        border-radius:2px; transition:all 0.25s; text-transform:uppercase; width:340px;
+    }
+    .menu-btn:hover{
+        background:var(--accent-glow); border-color:var(--accent); color:#fff;
+        box-shadow:0 0 30px var(--accent-glow);
+    }
+    .menu-btn.danger{
+        border-color:var(--danger); color:var(--danger);
+    }
+    .menu-btn.danger:hover{
+        background:rgba(255,76,76,0.1); color:#ff6666;
+    }
+
+    @keyframes flicker{0%,100%{opacity:1;} 50%{opacity:0.85;}}
+    @keyframes blink{50%{opacity:0;}}
+
+    /* Original level styles */
+    .terminal{width:100%;max-width:700px;border:1px solid var(--border);border-radius:4px;overflow:hidden;box-shadow:0 0 40px rgba(0,229,180,0.06),0 0 1px var(--accent-dim);animation:fadein 0.5s ease both}
+    @keyframes fadein{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+    @keyframes pulse{0%,100%{opacity:1}50%{opacity:0.75}}
+    @keyframes flicker{0%,100%{opacity:1}92%{opacity:1}93%{opacity:0.4}94%{opacity:1}96%{opacity:0.5}97%{opacity:1}}
+    @keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+
+    /* All your other styles (level-row, prompt, block, etc.) */
+    .titlebar{background:#0d1117;border-bottom:1px solid var(--border);padding:10px 16px;display:flex;align-items:center;gap:10px}
+    .dots{display:flex;gap:6px}
+    .dot{width:11px;height:11px;border-radius:50%;background:var(--border)}
+    .titlebar-text{font-family:'Orbitron',monospace;font-size:10px;letter-spacing:0.25em;color:var(--muted);flex:1;text-align:center;text-transform:uppercase}
+    .body{background:var(--panel);padding:2rem 2rem 2.5rem}
+    .level-row{display:flex;align-items:center;gap:12px;margin-bottom:1.5rem}
+    .level-badge{font-family:'Orbitron',monospace;font-size:9px;letter-spacing:0.2em;color:var(--accent);border:1px solid var(--accent-dim);padding:3px 10px;border-radius:2px;background:var(--accent-glow)}
+    .level-badge.warn{color:var(--warn);border-color:var(--warn-dim);background:var(--warn-glow)}
+    .level-badge.danger{color:var(--danger);border-color:#a02020;background:var(--danger-glow)}
+    .level-badge.purple{color:var(--purple);border-color:var(--purple-dim);background:var(--purple-glow)}
+    .level-badge.blue{color:var(--blue);border-color:var(--blue-dim);background:var(--blue-glow)}
+    .level-divider{flex:1;height:1px;background:var(--border)}
+    .prompt{font-size:12px;color:var(--muted);margin-bottom:2rem;line-height:1.7}
+    .prompt .acc{color:var(--accent)}
+    .prompt .wrn{color:var(--warn)}
+    .prompt .dng{color:var(--danger)}
+    .prompt .pur{color:var(--purple)}
+    .prompt .blu{color:var(--blue)}
+    .block{border:1px solid var(--border);border-radius:3px;margin-bottom:1.25rem;overflow:hidden}
+    .block-header{background:#0d1117;border-bottom:1px solid var(--border);padding:6px 14px;font-size:9px;letter-spacing:0.2em;color:var(--muted);text-transform:uppercase}
+    .block-body{padding:1rem 1.25rem}
+    input[type=text],input[type=number]{font-family:'Share Tech Mono',monospace;font-size:16px;background:#0d1117;border:1px solid var(--border);color:var(--text);padding:10px 14px;border-radius:2px;outline:none;width:100%;letter-spacing:0.1em;transition:border-color 0.2s}
+    input[type=text]:focus,input[type=number]:focus{border-color:var(--accent-dim)}
+    input[type=text].correct{border-color:var(--accent);color:var(--accent)}
+    input[type=text].wrong{border-color:var(--danger)}
+    .cipher-text{font-family:'Orbitron',monospace;font-size:18px;letter-spacing:0.18em;color:var(--text);word-break:break-all;line-height:1.5}
+    .decoded-text{font-family:'Orbitron',monospace;font-size:18px;letter-spacing:0.18em;color:var(--muted);word-break:break-all;line-height:1.5;transition:color 0.3s}
+    .decoded-text.active{color:var(--text)}
+    .decoded-text.correct{color:var(--accent);text-shadow:0 0 14px rgba(0,229,180,0.5);animation:pulse 1.2s ease infinite}
+    .slider-section{margin-bottom:1.5rem}
+    .slider-row{display:flex;align-items:center;gap:14px;margin-bottom:0.6rem}
+    .slider-label{font-size:11px;color:var(--muted);letter-spacing:0.12em;white-space:nowrap;text-transform:uppercase;width:80px}
+    input[type=range]{-webkit-appearance:none;appearance:none;flex:1;height:2px;background:var(--border);outline:none;cursor:pointer}
+    input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent-dim);cursor:pointer;transition:transform 0.15s}
+    input[type=range]::-webkit-slider-thumb:hover{transform:scale(1.25)}
+    .shift-display{font-family:'Orbitron',monospace;font-size:16px;color:var(--accent);width:32px;text-align:right}
+    .alpha-row{display:flex;overflow:hidden;border:1px solid var(--border);border-radius:2px;margin-bottom:1.5rem}
+    .alpha-cell{flex:1;text-align:center;font-size:8px;padding:4px 0;border-right:1px solid var(--border);color:var(--muted);transition:background 0.2s,color 0.2s}
+    .alpha-cell:last-child{border-right:none}
+    .alpha-cell.lit{background:var(--accent-glow);color:var(--accent)}
+    .btn-row{display:flex;gap:10px;flex-wrap:wrap}
+    .btn{font-family:'Share Tech Mono',monospace;font-size:12px;letter-spacing:0.08em;background:transparent;border:1px solid var(--border);color:var(--muted);padding:9px 20px;cursor:pointer;border-radius:2px;text-transform:uppercase;transition:border-color 0.15s,color 0.15s,background 0.15s,transform 0.1s}
+    .btn:hover{border-color:var(--text);color:var(--text);background:rgba(200,216,232,0.04)}
+    .btn:active{transform:scale(0.97)}
+    .btn-submit{border-color:var(--accent-dim);color:var(--accent)}
+    .btn-submit:hover{border-color:var(--accent);background:var(--accent-glow);color:var(--accent)}
+    .btn-warn{border-color:var(--warn-dim);color:var(--warn)}
+    .btn-warn:hover{border-color:var(--warn);background:var(--warn-glow);color:var(--warn)}
+    .btn-purple{border-color:var(--purple-dim);color:var(--purple)}
+    .btn-purple:hover{border-color:var(--purple);background:var(--purple-glow);color:var(--purple)}
+    .btn-blue{border-color:var(--blue-dim);color:var(--blue)}
+    .btn-blue:hover{border-color:var(--blue);background:var(--blue-glow);color:var(--blue)}
+    .feedback{margin-top:1.2rem;font-size:12px;letter-spacing:0.05em;min-height:18px;opacity:0;transition:opacity 0.3s}
+    .feedback.show{opacity:1}
+    .feedback.ok{color:var(--accent)}
+    .feedback.err{color:var(--danger)}
+    .feedback.wrn{color:var(--warn)}
+    .hint-box{margin-top:1rem;border:1px solid var(--border);border-left:2px solid var(--accent-dim);padding:10px 14px;font-size:11px;color:var(--muted);line-height:1.7;display:none}
+    .hint-box.show{display:block}
+    .overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.9);z-index:200;align-items:center;justify-content:center;flex-direction:column;gap:1rem;text-align:center;padding:1rem}
+    .overlay.show{display:flex}
+    .win-title{font-family:'Orbitron',monospace;font-size:28px;font-weight:700;color:var(--accent);text-shadow:0 0 30px rgba(0,229,180,0.6);letter-spacing:0.15em;animation:flicker 2s ease infinite}
+    .win-title.warn{color:var(--warn);text-shadow:0 0 30px rgba(232,160,32,0.5)}
+    .win-title.danger{color:var(--danger);text-shadow:0 0 30px rgba(255,76,76,0.5)}
+    .win-title.purple{color:var(--purple);text-shadow:0 0 30px rgba(168,85,247,0.5)}
+    .win-title.blue{color:var(--blue);text-shadow:0 0 30px rgba(56,189,248,0.5)}
+    .win-sub{font-size:13px;color:var(--muted);letter-spacing:0.1em;max-width:480px}
+    .win-answer{font-family:'Orbitron',monospace;font-size:13px;color:var(--text);letter-spacing:0.15em;border:1px solid var(--accent-dim);padding:10px 20px;border-radius:2px;background:var(--accent-glow)}
+    .btn-next{margin-top:0.5rem;font-family:'Share Tech Mono',monospace;font-size:12px;letter-spacing:0.1em;text-transform:uppercase;background:transparent;border:1px solid var(--accent-dim);color:var(--accent);padding:10px 24px;cursor:pointer;border-radius:2px;transition:background 0.2s}
+    .btn-next:hover{background:var(--accent-glow)}
+    .btn-next.warn{border-color:var(--warn-dim);color:var(--warn)}
+    .btn-next.warn:hover{background:var(--warn-glow)}
+    .btn-next.danger{border-color:#a02020;color:var(--danger)}
+    .btn-next.danger:hover{background:var(--danger-glow)}
+    .btn-next.purple{border-color:var(--purple-dim);color:var(--purple)}
+    .btn-next.purple:hover{background:var(--purple-glow)}
+    .btn-next.blue{border-color:var(--blue-dim);color:var(--blue)}
+    .btn-next.blue:hover{background:var(--blue-glow)}
+    .grid-wrap{display:flex;justify-content:center;margin-bottom:1.5rem}
+    .btn-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:240px}
+    .grid-btn{aspect-ratio:1;background:#0d1117;border:1px solid var(--border);border-radius:3px;cursor:pointer;transition:background 0.15s,border-color 0.15s,box-shadow 0.15s}
+    .grid-btn:hover{border-color:var(--muted)}
+    .grid-btn.pressed{background:var(--accent-glow);border-color:var(--accent-dim);box-shadow:0 0 10px rgba(0,229,180,0.2)}
+    .grid-btn.fail-flash{background:rgba(255,76,76,0.25);border-color:var(--danger);box-shadow:0 0 14px rgba(255,76,76,0.3)}
+    .grid-btn.warn-flash{background:rgba(232,160,32,0.35);border-color:var(--warn);box-shadow:0 0 18px rgba(232,160,32,0.4)}
+    .grid-btn.warn-pressed{background:var(--warn-glow);border-color:var(--warn-dim)}
+    .attempt-counter{font-size:11px;color:var(--muted);margin-bottom:1.5rem;letter-spacing:0.08em}
+    .pip-bar{display:flex;gap:6px;margin-bottom:1.5rem;flex-wrap:wrap}
+    .pip{width:14px;height:14px;border-radius:2px;background:var(--border);border:1px solid var(--border);transition:background 0.2s,border-color 0.2s}
+    .pip.done{background:var(--warn-glow);border-color:var(--warn-dim)}
+    .pip.current{background:var(--warn);border-color:var(--warn);box-shadow:0 0 8px rgba(232,160,32,0.5)}
+    .binary-row{display:flex;gap:8px;justify-content:center;margin-bottom:1.5rem;flex-wrap:wrap}
+    .bit-btn{width:52px;height:52px;background:#0d1117;border:1px solid var(--border);border-radius:3px;cursor:pointer;font-family:'Orbitron',monospace;font-size:18px;color:var(--muted);transition:all 0.15s;display:flex;align-items:center;justify-content:center}
+    .bit-btn:hover{border-color:var(--muted)}
+    .bit-btn.on{background:var(--accent-glow);border-color:var(--accent);color:var(--accent);box-shadow:0 0 12px rgba(0,229,180,0.25)}
+    .bit-label-row{display:flex;gap:8px;justify-content:center;margin-bottom:0.5rem}
+    .bit-label{width:52px;text-align:center;font-size:9px;color:var(--muted);letter-spacing:0.05em}
+    .binary-display{font-family:'Orbitron',monospace;font-size:22px;color:var(--text);text-align:center;margin-bottom:0.5rem;letter-spacing:0.2em}
+    .decimal-display{font-size:13px;color:var(--muted);text-align:center;margin-bottom:1.5rem}
+    .decimal-display span{color:var(--accent);font-size:16px}
+    .morse-display{display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap;margin-bottom:1.5rem;min-height:40px}
+    .morse-dot{width:10px;height:10px;border-radius:50%;background:var(--accent);opacity:0.3;transition:opacity 0.1s,box-shadow 0.1s}
+    .morse-dash{width:28px;height:10px;border-radius:5px;background:var(--accent);opacity:0.3;transition:opacity 0.1s,box-shadow 0.1s}
+    .morse-space{width:16px}
+    .morse-dot.lit,.morse-dash.lit{opacity:1;box-shadow:0 0 10px rgba(0,229,180,0.6)}
+    .morse-char{display:flex;gap:5px;align-items:center}
+    .morse-btn-row{display:flex;gap:10px;justify-content:center;margin-bottom:1.5rem}
+    .morse-play-btn{font-family:'Share Tech Mono',monospace;font-size:12px;background:transparent;border:1px solid var(--accent-dim);color:var(--accent);padding:9px 24px;cursor:pointer;border-radius:2px;text-transform:uppercase;transition:background 0.15s}
+    .morse-play-btn:hover{background:var(--accent-glow)}
+    .morse-play-btn:disabled{opacity:0.4;cursor:not-allowed}
+    .gate-svg{width:100%;max-width:580px;display:block;margin:0 auto 1.5rem}
+    .gate-input-row{display:flex;gap:16px;margin-bottom:1rem;flex-wrap:wrap}
+    .gate-input-wrap{display:flex;align-items:center;gap:10px}
+    .gate-input-label{font-size:11px;color:var(--muted);letter-spacing:0.1em;min-width:20px}
+    .toggle-btn{font-family:'Orbitron',monospace;font-size:13px;width:48px;height:32px;border-radius:2px;border:1px solid var(--border);background:#0d1117;color:var(--muted);cursor:pointer;transition:all 0.15s;display:flex;align-items:center;justify-content:center}
+    .toggle-btn.on{background:var(--purple-glow);border-color:var(--purple-dim);color:var(--purple)}
+    .gate-output{font-family:'Orbitron',monospace;font-size:14px;color:var(--muted);margin-bottom:1.5rem;letter-spacing:0.1em}
+    .gate-output span{color:var(--purple)}
+    .seq-display{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:1.5rem;font-family:'Orbitron',monospace;font-size:20px;letter-spacing:0.1em}
+    .seq-num{color:var(--text)}
+    .seq-blank{color:var(--blue);border-bottom:2px solid var(--blue-dim);min-width:36px;text-align:center}
+    .mirror-wrap{display:flex;gap:20px;align-items:flex-start;justify-content:center;margin-bottom:1.5rem;flex-wrap:wrap}
+    .mirror-label{font-size:10px;color:var(--muted);letter-spacing:0.1em;text-align:center;margin-bottom:6px;text-transform:uppercase}
+    .pixel-grid{display:grid;gap:4px}
+    .pixel{width:28px;height:28px;border-radius:2px;background:#0d1117;border:1px solid var(--border);transition:background 0.15s,border-color 0.15s;cursor:default}
+    .pixel.on{background:var(--blue-glow);border-color:var(--blue-dim)}
+    .pixel.clickable{cursor:pointer}
+    .pixel.clickable:hover{border-color:var(--muted)}
+    .pixel.clickable.on{background:var(--blue-glow);border-color:var(--blue)}
+    .pixel.correct-on{background:var(--accent-glow);border-color:var(--accent)}
+    .pixel.wrong-cell{background:rgba(255,76,76,0.25);border-color:var(--danger)}
+    .mirror-divider{width:2px;background:var(--border);align-self:stretch;border-radius:2px}
+    .timer-bar-wrap{height:4px;background:var(--border);border-radius:2px;margin-bottom:1.5rem;overflow:hidden}
+    .timer-bar{height:100%;background:var(--danger);border-radius:2px;transition:width 0.1s linear}
+    .rotating-shift-display{font-family:'Orbitron',monospace;font-size:13px;color:var(--muted);margin-bottom:0.5rem;letter-spacing:0.1em}
+    .rotating-shift-display span{color:var(--danger)}
+    .gauntlet-stage{display:flex;gap:8px;margin-bottom:1.5rem;flex-wrap:wrap}
+    .g-pip{font-family:'Orbitron',monospace;font-size:9px;letter-spacing:0.12em;padding:4px 10px;border-radius:2px;border:1px solid var(--border);color:var(--muted)}
+    .g-pip.done{border-color:var(--accent-dim);color:var(--accent);background:var(--accent-glow)}
+    .g-pip.active{border-color:var(--warn-dim);color:var(--warn);background:var(--warn-glow)}
+</style>
+</head>
+<body>
+
+<!-- NEW HACKING TERMINAL MENU -->
+<div class="screen active" id="screen-0">
+    <div class="main-menu">
+        <div class="terminal-header">
+            <div>SECURE NODE // CRYPTEX-07 // ACCESS RESTRICTED</div>
+            <div class="status">● CONNECTED • ENCRYPTED CHANNEL</div>
+        </div>
+        <div class="logo">DECRYPT PROTOCOL</div>
+        <div class="system-info">SYSTEM: CRYPTEX OS v9.4.2 • CLASSIFIED • 2026</div>
+        <div class="subtitle">UNAUTHORIZED ACCESS DETECTED<br>INITIATE BREACH SEQUENCE</div>
+        <button class="menu-btn" onclick="startGame()">BEGIN DECRYPTION SEQUENCE</button>
+        <button class="menu-btn" onclick="continueGame()">CONTINUE PREVIOUS SESSION</button>
+        <button class="menu-btn" onclick="alert('Level Select — Coming soon')">LEVEL SELECT</button>
+        <button class="menu-btn danger" onclick="location.reload()">TERMINATE CONNECTION</button>
+        <div style="margin-top:4.5rem; font-size:12px; color:var(--muted); letter-spacing:0.15em;">
+            2026 CRYPTEX Cybersecurity • ALL RIGHTS RESERVED • TRACE PROTOCOL ACTIVE
+        </div>
+    </div>
+</div>
+
+<!-- Level screens -->
+<div class="screen" id="screen-1"></div>
+<div class="screen" id="screen-2"></div>
+<div class="screen" id="screen-3"></div>
+<div class="screen" id="screen-4"></div>
+<div class="screen" id="screen-5"></div>
+<div class="screen" id="screen-6"></div>
+<div class="screen" id="screen-7"></div>
+<div class="screen" id="screen-8"></div>
+<div class="screen" id="screen-9"></div>
+<div class="screen" id="screen-10"></div>
+
+<!-- Overlays -->
+<div class="overlay" id="win-overlay">
+  <div class="win-title" id="win-title">CLEARED</div>
+  <div class="win-sub" id="win-sub"></div>
+  <div class="win-answer" id="win-answer" style="display:none"></div>
+  <button class="btn-next" id="win-btn" onclick="advanceLevel()"></button>
+</div>
+
+<div class="overlay" id="boot-overlay">
+  <div class="win-title danger">ACCESS REVOKED</div>
+  <div class="win-sub" id="boot-msg">Returning to checkpoint.</div>
+  <div style="font-size:11px;color:var(--muted);letter-spacing:0.1em" id="boot-countdown"></div>
+</div>
+
+<script>
+'use strict';
+
+/* ====================== MENU NAVIGATION ====================== */
+let currentLevel = 1;
+const TOTAL_LEVELS = 10;
+const ALPHA = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+
+function sleep(ms){ return new Promise(r=>setTimeout(r,ms)); }
+
+function showScreen(n){
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('screen-'+n).classList.add('active');
+}
+
+function startGame(){
+    currentLevel = 1;
+    initLevel(1);
+    showScreen(1);
+}
+
+function continueGame(){
+    if (currentLevel < 1 || currentLevel > TOTAL_LEVELS) currentLevel = 1;
+    initLevel(currentLevel);
+    showScreen(currentLevel);
+}
+
+/* ====================== ORIGINAL GAME CODE ====================== */
+function buildTerminal(screenId, {titlebar, badge, badgeClass, theme, body}){
+  const wrap = document.getElementById('screen-'+screenId);
+  wrap.innerHTML = `
+  <div class="terminal${theme?' '+theme:''}" style="animation:fadein 0.5s ease both">
+    <div class="titlebar">
+      <div class="dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>
+      <div class="titlebar-text">${titlebar}</div>
+      <div style="width:44px"></div>
+    </div>
+    <div class="body">
+      <div class="level-row">
+        <div class="level-badge${badgeClass?' '+badgeClass:''}">${badge}</div>
+        <div class="level-divider"></div>
+      </div>
+      ${body}
+      <div class="feedback" id="fb-${screenId}"></div>
+    </div>
+  </div>`;
+}
+
+function setFb(screenId, msg, cls){
+  const el = document.getElementById('fb-'+screenId);
+  if(!el) return;
+  el.textContent = msg;
+  el.className = 'feedback show ' + cls;
+}
+function clearFb(screenId){
+  const el = document.getElementById('fb-'+screenId);
+  if(el){ el.textContent=''; el.className='feedback'; }
+}
+
+async function bootBack(fromLevel, msg){
+  const target = Math.max(1, fromLevel - 3);
+  const overlay = document.getElementById('boot-overlay');
+  document.getElementById('boot-msg').textContent = msg || 'Returning to checkpoint.';
+  const cEl = document.getElementById('boot-countdown');
+  overlay.classList.add('show');
+  for(let i=3;i>=1;i--){
+    cEl.textContent = '> Rebooting in '+i+'...';
+    await sleep(900);
+  }
+  overlay.classList.remove('show');
+  currentLevel = target;
+  initLevel(currentLevel);
+  showScreen(currentLevel);
+}
+
+function winLevel(titleCls, titleText, sub, answer, btnCls, btnText){
+  const overlay = document.getElementById('win-overlay');
+  const wt = document.getElementById('win-title');
+  const ws = document.getElementById('win-sub');
+  const wa = document.getElementById('win-answer');
+  const wb = document.getElementById('win-btn');
+  wt.className = 'win-title'+(titleCls?' '+titleCls:'');
+  wt.textContent = titleText;
+  ws.textContent = sub;
+  if(answer){ wa.style.display='block'; wa.textContent=answer; } else { wa.style.display='none'; }
+  wb.className = 'btn-next'+(btnCls?' '+btnCls:'');
+  wb.textContent = btnText || (currentLevel >= TOTAL_LEVELS ? '[ system breach complete ]' : '[ proceed to level '+(currentLevel<9?'0':'')+(currentLevel+1)+' ]');
+  overlay.classList.add('show');
+}
+
+function advanceLevel(){
+  document.getElementById('win-overlay').classList.remove('show');
+  if(currentLevel >= TOTAL_LEVELS){
+    location.reload();
+    return;
+  }
+  currentLevel++;
+  initLevel(currentLevel);
+  showScreen(currentLevel);
+}
+
+/* ====================== LEVEL 1 ====================== */
+const L1_ANSWER = 'FREETHEINITIATIVE';
+const L1_SHIFT  = 7;
+function cEncode(t,s){ return t.split('').map(c=>{ const i=ALPHA.indexOf(c); return i>=0?ALPHA[(i+s)%26]:c; }).join(''); }
+function cDecode(t,s){ return cEncode(t,26-(s%26)); }
+const L1_ENCODED = cEncode(L1_ANSWER, L1_SHIFT);
+let l1HintVisible = false;
+
+function initL1(){
+  buildTerminal(1,{
+    titlebar:'Caesar Cipher — Decrypt Protocol',
+    badge:'Level 01', badgeClass:'',
+    body:`
+    <p class="prompt">Intercepted transmission detected. A phrase has been encoded using a <span class="acc">Caesar shift</span>. Rotate the dial to find the correct offset and recover the original message.</p>
+    <div class="block"><div class="block-header">Encrypted transmission</div><div class="block-body"><div class="cipher-text">${L1_ENCODED}</div></div></div>
+    <div class="slider-section">
+      <div class="slider-row">
+        <div class="slider-label">Shift ←→</div>
+        <input type="range" id="l1-slider" min="1" max="25" value="1" step="1">
+        <div class="shift-display" id="l1-sv">1</div>
+      </div>
+      <div class="alpha-row" id="l1-alpha"></div>
+    </div>
+    <div class="block"><div class="block-header">Decoded output</div><div class="block-body"><div class="decoded-text" id="l1-decoded">_________________</div></div></div>
+    <div class="btn-row">
+      <button class="btn btn-submit" onclick="l1Check()">[ submit ]</button>
+      <button class="btn" onclick="l1Hint()">[ hint ]</button>
+      <button class="btn" onclick="initL1();showScreen(1)">[ reset ]</button>
+    </div>
+    <div class="hint-box" id="l1-hint">There are 25 possible shifts. Shift each letter back — when common words appear, you're close. No spaces in the answer.</div>`
+  });
+  l1HintVisible = false;
+  const row = document.getElementById('l1-alpha');
+  ALPHA.split('').forEach(l=>{ const c=document.createElement('div'); c.className='alpha-cell'; c.textContent=l; c.id='la-'+l; row.appendChild(c); });
+  document.getElementById('l1-slider').addEventListener('input', l1Update);
+  l1Update();
+}
+
+function l1Update(){
+  const s = parseInt(document.getElementById('l1-slider').value);
+  document.getElementById('l1-sv').textContent = s;
+  const dec = cDecode(L1_ENCODED, s);
+  const el = document.getElementById('l1-decoded');
+  el.textContent = dec;
+  el.className = 'decoded-text active' + (dec===L1_ANSWER?' correct':'');
+  ALPHA.split('').forEach(l=>document.getElementById('la-'+l).classList.remove('lit'));
+  const idx = ALPHA.indexOf(L1_ENCODED[0]);
+  document.getElementById('la-'+ALPHA[(idx-s+26)%26]).classList.add('lit');
+  clearFb(1);
+}
+function l1Check(){
+  const s=parseInt(document.getElementById('l1-slider').value);
+  if(cDecode(L1_ENCODED,s)===L1_ANSWER){
+    setFb(1,'> Transmission decrypted. Shift of '+s+' confirmed.','ok');
+    setTimeout(()=>winLevel('','DECRYPTED','Shift of '+s+'. Well done.','FREE THE INITIATIVE','',''),600);
+  } else {
+    setFb(1,'> Decryption failed. Adjust the offset.','err');
+  }
+}
+function l1Hint(){
+  l1HintVisible=!l1HintVisible;
+  const h=document.getElementById('l1-hint');
+  if(h) h.className='hint-box'+(l1HintVisible?' show':'');
+}
+
+/* ====================== LEVEL 2 ====================== */
+const L2_SEQ = [0,2,8,6,4];
+let l2Progress=0, l2Attempts=0, l2FirstTry=true, l2Locked=false;
+
+function initL2(){
+  buildTerminal(2,{
+    titlebar:'Access Panel — Authorization Required',
+    badge:'Level 02', badgeClass:'warn', theme:'warn-theme',
+    body:`
+    <p class="prompt">Secondary lock engaged. The panel requires a <span class="wrn">specific sequence</span> to unlock. No instructions provided. Find the pattern.</p>
+    <div class="attempt-counter" id="l2-atc">Attempts: 0</div>
+    <div class="grid-wrap"><div class="btn-grid" id="l2-grid"></div></div>`
+  });
+  l2Progress=0; l2Attempts=0; l2FirstTry=true; l2Locked=false;
+  buildBtnGrid('l2-grid', l2Click);
+}
+function l2Btns(){ return Array.from(document.getElementById('l2-grid').children); }
+async function l2Wrong(){
+  if(l2Locked)return; l2Locked=true; l2FirstTry=false;
+  l2Btns().forEach(b=>b.classList.add('fail-flash'));
+  await sleep(350);
+  l2Btns().forEach(b=>{ b.className='grid-btn'; });
+  l2Progress=0; l2Attempts++;
+  document.getElementById('l2-atc').textContent='Attempts: '+l2Attempts;
+  setFb(2,'> Sequence rejected.','err');
+  await sleep(1000); clearFb(2); l2Locked=false;
+}
+function l2Click(idx,btn){
+  if(l2Locked)return;
+  if(idx===L2_SEQ[l2Progress]){
+    btn.classList.add('pressed'); l2Progress++;
+    if(l2Progress===L2_SEQ.length){
+      l2Locked=true; l2Attempts++;
+      const sub = l2FirstTry ? 'First attempt. Suspicious.' : 'Pattern cracked after '+l2Attempts+' attempt'+(l2Attempts>1?'s':'')+'.';
+      setTimeout(()=>winLevel('warn','AUTHORIZED',sub,null,'warn',''),400);
+    }
+  } else { l2Wrong(); }
+}
+
+/* ====================== LEVEL 3 ====================== */
+const L3_SEQ_NORM   = [1,6,3,8,0,5];
+const L3_SEQ_BRUTAL = [3,1,7,5,0,8,2,6,4];
+let l3Seq=[], l3Progress=0, l3Locked=false, l3Showing=false, l3Mistakes=0;
+
+function initL3(){
+  l3Seq = l2FirstTry ? L3_SEQ_BRUTAL : L3_SEQ_NORM;
+  const isBrutal = l2FirstTry;
+  buildTerminal(3,{
+    titlebar: isBrutal ? "You've Done This Before." : 'Memory Lock — Sequence Required',
+    badge: isBrutal ? 'Level 03 — ANOMALY' : 'Level 03', badgeClass:'danger', theme:'danger-theme',
+    body:`
+    <p class="prompt" id="l3-p">${isBrutal
+      ? "We weren't expecting you back so fast. The lock has been <span class='dng'>upgraded</span>. Nine steps. Watch carefully."
+      : "The lock uses a <span class='dng'>memory sequence</span>. Watch the pattern flash, then repeat it exactly."}</p>
+    <div class="pip-bar" id="l3-pips"></div>
+    <div class="grid-wrap"><div class="btn-grid" id="l3-grid"></div></div>`
+  });
+  l3Progress=0; l3Locked=false; l3Showing=false; l3Mistakes=0;
+  buildPips('l3-pips', l3Seq.length);
+  buildBtnGrid('l3-grid', l3Click);
+  setTimeout(l3Show, 500);
+}
+function l3Btns(){ return Array.from(document.getElementById('l3-grid').children); }
+function buildPips(id, n){
+  const bar=document.getElementById(id); if(!bar)return; bar.innerHTML='';
+  for(let i=0;i<n;i++){ const p=document.createElement('div'); p.className='pip'; p.id=id+'-p'+i; bar.appendChild(p); }
+}
+function l3UpdatePips(){
+  l3Seq.forEach((_,i)=>{
+    const p=document.getElementById('l3-pips-p'+i); if(!p)return;
+    p.className='pip'+(i<l3Progress?' done':i===l3Progress&&!l3Showing?' current':'');
+  });
+}
+async function l3Show(){
+  l3Showing=true; l3Locked=true; l3Progress=0;
+  setFb(3,'> Watch the sequence...','ok');
+  await sleep(700);
+  const btns=l3Btns(); const ft=l3Seq.length>6?370:450; const gt=l3Seq.length>6?120:170;
+  for(let i=0;i<l3Seq.length;i++){
+    btns[l3Seq[i]].classList.add('warn-flash'); await sleep(ft);
+    btns[l3Seq[i]].classList.remove('warn-flash'); await sleep(gt);
+  }
+  setFb(3,'> Repeat the sequence.','ok');
+  l3Showing=false; l3Locked=false; l3UpdatePips();
+}
+async function l3Wrong(){
+  if(l3Locked)return; l3Locked=true; l3Mistakes++;
+  l3Btns().forEach(b=>b.classList.add('fail-flash'));
+  await sleep(380); l3Btns().forEach(b=>{ b.className='grid-btn'; }); l3Progress=0;
+  await bootBack(3,'Sequence failure. Returning to checkpoint.');
+}
+function l3Click(idx,btn){
+  if(l3Locked||l3Showing)return;
+  if(idx===l3Seq[l3Progress]){
+    btn.classList.add('warn-pressed'); setTimeout(()=>btn.classList.remove('warn-pressed'),200);
+    l3Progress++; l3UpdatePips();
+    if(l3Progress===l3Seq.length){
+      l3Locked=true;
+      setTimeout(()=>winLevel('danger','UNLOCKED','Sequence confirmed. '+l3Mistakes+' mistake'+(l3Mistakes!==1?'s':'')+'.', null,'danger',''),500);
+    }
+  } else { l3Wrong(); }
+}
+
+/* ====================== LEVEL 4 ====================== */
+const L4_BITS  = [1,0,1,1,0,1,0,0];
+const L4_ANSWER = 180;
+let l4State = [0,0,0,0,0,0,0,0];
+
+function initL4(){
+  l4State = [0,0,0,0,0,0,0,0];
+  buildTerminal(4,{
+    titlebar:'Binary Input — Numerical Authorization',
+    badge:'Level 04', badgeClass:'',
+    body:`
+    <p class="prompt">The lock accepts a <span class="acc">decimal passcode</span>. Encoded above the keypad is a binary value. Toggle the bits to read it, convert it to decimal, and submit the number.</p>
+    <div class="block"><div class="block-header">Encoded binary</div><div class="block-body">
+      <div style="font-family:'Orbitron',monospace;font-size:20px;letter-spacing:0.3em;color:var(--accent)">${L4_BITS.join(' ')}</div>
+      <div style="font-size:10px;color:var(--muted);margin-top:6px;letter-spacing:0.1em">bit positions: 128 · 64 · 32 · 16 · 8 · 4 · 2 · 1</div>
+    </div></div>
+    <div class="block"><div class="block-header">Your binary input</div><div class="block-body">
+      <div class="bit-label-row" id="l4-labels"></div>
+      <div class="binary-row" id="l4-bits"></div>
+      <div class="binary-display" id="l4-binstr">0 0 0 0 0 0 0 0</div>
+      <div class="decimal-display">= <span id="l4-dec">0</span></div>
+    </div></div>
+    <div class="btn-row">
+      <input type="number" id="l4-input" placeholder="enter decimal value" style="flex:1;max-width:280px" min="0" max="255">
+      <button class="btn btn-submit" onclick="l4Check()">[ submit ]</button>
+    </div>
+    <div class="hint-box" id="l4-hint">Each bit from left to right represents 128, 64, 32, 16, 8, 4, 2, 1. Multiply each bit by its position value and sum them.</div>
+    <button class="btn" onclick="l4ToggleHint()" style="margin-top:10px">[ hint ]</button>`
+  });
+  const labels=['128','64','32','16','8','4','2','1'];
+  const labelRow=document.getElementById('l4-labels');
+  const bitRow=document.getElementById('l4-bits');
+  labels.forEach((lbl,i)=>{
+    const l=document.createElement('div'); l.className='bit-label'; l.textContent=lbl; labelRow.appendChild(l);
+    const b=document.createElement('div'); b.className='bit-btn'; b.textContent='0'; b.id='b4-'+i;
+    b.onclick=()=>l4Toggle(i); bitRow.appendChild(b);
+  });
+  l4Update();
+}
+let l4HintVisible=false;
+function l4ToggleHint(){ l4HintVisible=!l4HintVisible; const h=document.getElementById('l4-hint'); if(h) h.className='hint-box'+(l4HintVisible?' show':''); }
+function l4Toggle(i){ l4State[i]=l4State[i]?0:1; const b=document.getElementById('b4-'+i); b.textContent=l4State[i]; b.className='bit-btn'+(l4State[i]?' on':''); l4Update(); }
+function l4Update(){
+  const val = l4State.reduce((a,b,i)=>a+(b<<(7-i)),0);
+  document.getElementById('l4-binstr').textContent=l4State.join(' ');
+  document.getElementById('l4-dec').textContent=val;
+}
+function l4Check(){
+  const v=parseInt(document.getElementById('l4-input').value);
+  if(v===L4_ANSWER){
+    setFb(4,'> Passcode accepted. Value: '+L4_ANSWER+'.','ok');
+    setTimeout(()=>winLevel('','ACCEPTED','Binary correctly decoded to '+L4_ANSWER+'.','10110100 = 180','',''),600);
+  } else {
+    setFb(4,'> Incorrect value. Recalculate.','err');
+    bootBack(4,'Wrong passcode. Checkpoint rollback.');
+  }
+}
+
+/* ====================== LEVEL 5 ====================== */
+const L5_WORD = 'GHOST';
+const MORSE_MAP = {
+  A:'.-',B:'-...',C:'-.-.',D:'-..',E:'.',F:'..-.',G:'--.',H:'....',I:'..',J:'.---',K:'-.-',
+  L:'.-..',M:'--',N:'-.',O:'---',P:'.--.',Q:'--.-',R:'.-.',S:'...',T:'-',U:'..-',V:'...-',
+  W:'.--',X:'-..-',Y:'-.--',Z:'--..',
+  '0':'-----','1':'.----','2':'..---','3':'...--','4':'....-','5':'.....',
+  '6':'-....','7':'--...','8':'---..','9':'----.'
+};
+let l5Playing=false;
+
+function initL5(){
+  buildTerminal(5,{
+    titlebar:'Signal Analysis — Morse Decode',
+    badge:'Level 05', badgeClass:'warn', theme:'warn-theme',
+    body:`
+    <p class="prompt">An intercepted signal pulses in <span class="wrn">morse code</span>. Watch the light sequence carefully, then type the decoded word.</p>
+    <div class="block"><div class="block-header">Signal output</div><div class="block-body">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:1rem">
+        <div id="l5-lamp" style="width:24px;height:24px;border-radius:50%;background:#0d1117;border:1px solid var(--border);transition:background 0.05s,box-shadow 0.05s"></div>
+        <span style="font-size:11px;color:var(--muted);letter-spacing:0.1em">signal lamp</span>
+      </div>
+      <div class="morse-display" id="l5-morse"></div>
+    </div></div>
+    <div class="morse-btn-row">
+      <button class="morse-play-btn" id="l5-play" onclick="l5Play()">[ play signal ]</button>
+    </div>
+    <div class="btn-row" style="align-items:center">
+      <input type="text" id="l5-input" placeholder="decoded word" style="flex:1;max-width:240px;text-transform:uppercase">
+      <button class="btn btn-warn" onclick="l5Check()">[ submit ]</button>
+    </div>
+    <div class="hint-box" id="l5-hint">Dot = short flash · Dash = long flash · Gap between letters. The word is 5 letters.</div>
+    <button class="btn" onclick="l5Hint()" style="margin-top:10px">[ hint ]</button>`
+  });
+  l5Playing=false;
+  const disp=document.getElementById('l5-morse');
+  L5_WORD.split('').forEach((ch,ci)=>{
+    if(ci>0){ const sp=document.createElement('div'); sp.className='morse-space'; disp.appendChild(sp); }
+    const charWrap=document.createElement('div'); charWrap.className='morse-char';
+    MORSE_MAP[ch].split('').forEach((sym,si)=>{
+      const el=document.createElement('div');
+      el.className=sym==='-'?'morse-dash':'morse-dot';
+      el.id='m-'+ci+'-'+si;
+      charWrap.appendChild(el);
+    });
+    disp.appendChild(charWrap);
+  });
+}
+let l5HintVisible=false;
+function l5Hint(){ l5HintVisible=!l5HintVisible; const h=document.getElementById('l5-hint'); if(h) h.className='hint-box'+(l5HintVisible?' show':''); }
+
+async function l5Play(){
+  if(l5Playing)return; l5Playing=true;
+  const btn=document.getElementById('l5-play'); if(btn) btn.disabled=true;
+  const lamp=document.getElementById('l5-lamp');
+  const DOT=120, DASH=320, SYM_GAP=100, LETTER_GAP=350, WORD_GAP=700;
+  for(let ci=0;ci<L5_WORD.length;ci++){
+    if(ci>0) await sleep(LETTER_GAP);
+    const ch=L5_WORD[ci];
+    const syms=MORSE_MAP[ch].split('');
+    for(let si=0;si<syms.length;si++){
+      if(si>0) await sleep(SYM_GAP);
+      const dur=syms[si]==='-'?DASH:DOT;
+      const el=document.getElementById('m-'+ci+'-'+si);
+      if(el) el.classList.add('lit');
+      if(lamp){ lamp.style.background='var(--warn)'; lamp.style.boxShadow='0 0 14px rgba(232,160,32,0.7)'; }
+      await sleep(dur);
+      if(el) el.classList.remove('lit');
+      if(lamp){ lamp.style.background='#0d1117'; lamp.style.boxShadow='none'; }
+    }
+  }
+  await sleep(WORD_GAP);
+  l5Playing=false;
+  if(btn) btn.disabled=false;
+}
+
+function l5Check(){
+  const val=(document.getElementById('l5-input').value||'').toUpperCase().trim();
+  if(val===L5_WORD){
+    setFb(5,'> Signal decoded correctly.','ok');
+    setTimeout(()=>winLevel('warn','DECODED','Morse signal correctly interpreted.',L5_WORD,'warn',''),600);
+  } else {
+    setFb(5,'> Incorrect. Listen again.','err');
+    bootBack(5,'Morse decode failure. Checkpoint rollback.');
+  }
+}
+
+/* ====================== LEVEL 6 ====================== */
+const L6_FIXED = {A:1, B:0, C:1};
+const L6_ANSWER = 'FALSE';
+let l6Inputs = {A:0,B:0,C:0};
+
+function l6Compute(a,b,c){ return ((a&&b)||((!c)?1:0)) ? 'TRUE' : 'FALSE'; }
+
+function initL6(){
+  buildTerminal(6,{
+    titlebar:'Logic Gate — Circuit Evaluation',
+    badge:'Level 06', badgeClass:'purple', theme:'purple-theme',
+    body:`
+    <p class="prompt">A logic circuit sits between you and the next layer. Evaluate the <span class="pur">fixed inputs</span> through the gate structure and determine the output.</p>
+    <div class="block"><div class="block-header">Circuit diagram</div><div class="block-body">
+      <svg class="gate-svg" viewBox="0 0 560 160" xmlns="http://www.w3.org/2000/svg" fill="none">
+        <text x="10" y="38" fill="#4a6070" font-size="11" font-family="Share Tech Mono">A=<tspan id="sv-A" fill="#a855f7">1</tspan></text>
+        <text x="10" y="80" fill="#4a6070" font-size="11" font-family="Share Tech Mono">B=<tspan id="sv-B" fill="#a855f7">0</tspan></text>
+        <text x="10" y="122" fill="#4a6070" font-size="11" font-family="Share Tech Mono">C=<tspan id="sv-C" fill="#a855f7">1</tspan></text>
+        <line x1="48" y1="35" x2="110" y2="35" stroke="#1e2a38" stroke-width="1.5"/>
+        <line x1="48" y1="77" x2="110" y2="77" stroke="#1e2a38" stroke-width="1.5"/>
+        <line x1="48" y1="119" x2="200" y2="119" stroke="#1e2a38" stroke-width="1.5"/>
+        <rect x="110" y="22" width="70" height="48" rx="4" fill="#0d1117" stroke="#7c3aed" stroke-width="1"/>
+        <text x="145" y="51" fill="#a855f7" font-size="10" font-family="Share Tech Mono" text-anchor="middle">AND</text>
+        <line x1="180" y1="46" x2="310" y2="46" stroke="#1e2a38" stroke-width="1.5"/>
+        <rect x="200" y="106" width="65" height="28" rx="4" fill="#0d1117" stroke="#7c3aed" stroke-width="1"/>
+        <text x="232" y="124" fill="#a855f7" font-size="10" font-family="Share Tech Mono" text-anchor="middle">NOT</text>
+        <line x1="265" y1="120" x2="310" y2="120" stroke="#1e2a38" stroke-width="1.5"/>
+        <rect x="310" y="28" width="70" height="106" rx="4" fill="#0d1117" stroke="#7c3aed" stroke-width="1"/>
+        <text x="345" y="88" fill="#a855f7" font-size="10" font-family="Share Tech Mono" text-anchor="middle">OR</text>
+        <line x1="380" y1="81" x2="480" y2="81" stroke="#1e2a38" stroke-width="1.5"/>
+        <text x="488" y="86" fill="#4a6070" font-size="11" font-family="Share Tech Mono">OUT</text>
+      </svg>
+      <div style="font-size:11px;color:var(--muted);line-height:1.8;letter-spacing:0.05em">
+        Circuit: <span style="color:var(--purple)">(A AND B) OR (NOT C)</span><br>
+        Fixed inputs: A = <span style="color:var(--purple)" id="l6-fa">1</span> &nbsp; B = <span style="color:var(--purple)" id="l6-fb">0</span> &nbsp; C = <span style="color:var(--purple)" id="l6-fc">1</span>
+      </div>
+    </div></div>
+    <div class="block"><div class="block-header">Sandbox — test your own values</div><div class="block-body">
+      <div class="gate-input-row">
+        <div class="gate-input-wrap"><div class="gate-input-label">A</div><div class="toggle-btn" id="tg-A" onclick="l6Toggle('A')">0</div></div>
+        <div class="gate-input-wrap"><div class="gate-input-label">B</div><div class="toggle-btn" id="tg-B" onclick="l6Toggle('B')">0</div></div>
+        <div class="gate-input-wrap"><div class="gate-input-label">C</div><div class="toggle-btn" id="tg-C" onclick="l6Toggle('C')">0</div></div>
+      </div>
+      <div class="gate-output">Sandbox output: <span id="l6-sandbox">TRUE</span></div>
+    </div></div>
+    <div class="btn-row" style="align-items:center">
+      <input type="text" id="l6-input" placeholder="TRUE or FALSE" style="flex:1;max-width:200px">
+      <button class="btn btn-purple" onclick="l6Check()">[ submit ]</button>
+    </div>`
+  });
+  l6Inputs={A:0,B:0,C:0};
+  l6UpdateSandbox();
+}
+function l6Toggle(k){ l6Inputs[k]=l6Inputs[k]?0:1; const b=document.getElementById('tg-'+k); b.textContent=l6Inputs[k]; b.className='toggle-btn'+(l6Inputs[k]?' on':''); l6UpdateSandbox(); }
+function l6UpdateSandbox(){ document.getElementById('l6-sandbox').textContent=l6Compute(l6Inputs.A,l6Inputs.B,l6Inputs.C); }
+function l6Check(){
+  const v=(document.getElementById('l6-input').value||'').toUpperCase().trim();
+  const correct=l6Compute(L6_FIXED.A,L6_FIXED.B,L6_FIXED.C);
+  if(v===correct){
+    setFb(6,'> Circuit evaluated correctly. Output: '+correct+'.','ok');
+    setTimeout(()=>winLevel('purple','EVALUATED','Circuit output correctly determined.',correct,'purple',''),600);
+  } else {
+    setFb(6,'> Incorrect output. Re-evaluate the circuit.','err');
+    bootBack(6,'Logic error. Checkpoint rollback.');
+  }
+}
+
+/* ====================== LEVEL 7 ====================== */
+const L7_SEQ    = [3, 6, 11, 18, 27, 38];
+const L7_ANSWER = 51;
+
+function initL7(){
+  buildTerminal(7,{
+    titlebar:'Pattern Recognition — Sequence Lock',
+    badge:'Level 07', badgeClass:'blue', theme:'blue-theme',
+    body:`
+    <p class="prompt">A numerical sequence encodes the next access token. Identify the <span class="blu">pattern</span> and determine the missing value.</p>
+    <div class="block"><div class="block-header">Sequence</div><div class="block-body">
+      <div class="seq-display">
+        ${L7_SEQ.map(n=>`<span class="seq-num">${n}</span>`).join('<span style="color:var(--muted);font-family:Orbitron,monospace"> · </span>')}
+        <span style="color:var(--muted);font-family:Orbitron,monospace"> · </span>
+        <span class="seq-blank">?</span>
+      </div>
+    </div></div>
+    <div class="btn-row" style="align-items:center">
+      <input type="number" id="l7-input" placeholder="next value" style="flex:1;max-width:200px">
+      <button class="btn btn-blue" onclick="l7Check()">[ submit ]</button>
+    </div>
+    <div class="hint-box" id="l7-hint">Look at the differences between consecutive terms.</div>
+    <button class="btn" onclick="l7Hint()" style="margin-top:10px">[ hint ]</button>`
+  });
+}
+let l7HintVisible=false;
+function l7Hint(){ l7HintVisible=!l7HintVisible; const h=document.getElementById('l7-hint'); if(h) h.className='hint-box'+(l7HintVisible?' show':''); }
+function l7Check(){
+  const v=parseInt(document.getElementById('l7-input').value);
+  if(v===L7_ANSWER){
+    setFb(7,'> Pattern identified. Next term: '+L7_ANSWER+'.','ok');
+    setTimeout(()=>winLevel('blue','PATTERN FOUND','Differences: +3,+5,+7,+9,+11,+13. Answer: 51.','51','blue',''),600);
+  } else {
+    setFb(7,'> Incorrect. Study the differences.','err');
+    bootBack(7,'Pattern mismatch. Checkpoint rollback.');
+  }
+}
+
+/* ====================== LEVEL 8 ====================== */
+const L8_ROWS=5, L8_COLS=5;
+const L8_LEFT=[
+  [0,1,1,0,0],
+  [1,0,0,1,0],
+  [1,0,0,0,1],
+  [1,0,0,1,0],
+  [0,1,1,0,0]
+];
+let l8Right=[];
+
+function initL8(){
+  l8Right = Array.from({length:L8_ROWS},()=>Array(L8_COLS).fill(0));
+  buildTerminal(8,{
+    titlebar:'Mirror Protocol — Symmetry Lock',
+    badge:'Level 08', badgeClass:'',
+    body:`
+    <p class="prompt">The panel displays a pattern on the <span class="acc">left side</span>. Reconstruct the exact horizontal mirror image on the right side. Click cells to toggle.</p>
+    <div class="mirror-wrap">
+      <div>
+        <div class="mirror-label">Original</div>
+        <div class="pixel-grid" id="l8-left" style="grid-template-columns:repeat(5,28px)"></div>
+      </div>
+      <div class="mirror-divider"></div>
+      <div>
+        <div class="mirror-label">Mirror</div>
+        <div class="pixel-grid" id="l8-right" style="grid-template-columns:repeat(5,28px)"></div>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-submit" onclick="l8Check()">[ submit ]</button>
+      <button class="btn" onclick="initL8();showScreen(8)">[ clear ]</button>
+    </div>`
+  });
+  const lg=document.getElementById('l8-left');
+  const rg=document.getElementById('l8-right');
+  for(let r=0;r<L8_ROWS;r++){
+    for(let c=0;c<L8_COLS;c++){
+      const lp=document.createElement('div'); lp.className='pixel'+(L8_LEFT[r][c]?' on':''); lg.appendChild(lp);
+      const rp=document.createElement('div'); rp.className='pixel clickable'; rp.id='rp-'+r+'-'+c;
+      rp.onclick=()=>l8Toggle(r,c); rg.appendChild(rp);
+    }
+  }
+}
+function l8Toggle(r,c){ l8Right[r][c]=l8Right[r][c]?0:1; const el=document.getElementById('rp-'+r+'-'+c); el.className='pixel clickable'+(l8Right[r][c]?' on':''); }
+function l8Check(){
+  const correct=L8_LEFT.map(row=>[...row].reverse());
+  let ok=true;
+  for(let r=0;r<L8_ROWS;r++) for(let c=0;c<L8_COLS;c++) if(l8Right[r][c]!==correct[r][c]){ ok=false; break; }
+  if(ok){
+    setFb(8,'> Mirror confirmed. Symmetry accepted.','ok');
+    setTimeout(()=>winLevel('','MIRRORED','Symmetry pattern correctly reproduced.',null,'',''),600);
+  } else {
+    for(let r=0;r<L8_ROWS;r++) for(let c=0;c<L8_COLS;c++){
+      const el=document.getElementById('rp-'+r+'-'+c);
+      if(l8Right[r][c]!==correct[r][c]){ el.classList.add('wrong-cell'); setTimeout(()=>el.classList.remove('wrong-cell'),800); }
+    }
+    setFb(8,'> Incorrect mirror. Check highlighted cells.','err');
+    bootBack(8,'Mirror failure. Checkpoint rollback.');
+  }
+}
+
+/* ====================== LEVEL 9 ====================== */
+const L9_ANSWER  = 'OVERRIDE';
+const L9_SHIFTS  = [3,11,19,5,13,7,17,2,23,9];
+const L9_WINDOW  = 5000;
+let l9ShiftIdx=0, l9Timer=null, l9Elapsed=0, l9Interval=null, l9Active=false;
+
+function initL9(){
+  l9ShiftIdx=0; l9Active=true;
+  buildTerminal(9,{
+    titlebar:'Rotating Cipher — Dynamic Key Lock',
+    badge:'Level 09', badgeClass:'danger', theme:'danger-theme',
+    body:`
+    <p class="prompt">The encryption key <span class="dng">rotates every 5 seconds</span>. The ciphertext updates with each rotation. Decode the plaintext and submit it before you lose track.</p>
+    <div class="block"><div class="block-header">Live ciphertext</div><div class="block-body">
+      <div class="rotating-shift-display">Current shift: <span id="l9-shift">—</span></div>
+      <div class="cipher-text" id="l9-cipher">—</div>
+    </div></div>
+    <div class="timer-bar-wrap"><div class="timer-bar" id="l9-bar" style="width:100%"></div></div>
+    <div class="block"><div class="block-header">Decoded output</div><div class="block-body">
+      <div class="decoded-text active" id="l9-decoded">—</div>
+    </div></div>
+    <div class="btn-row" style="align-items:center;margin-top:0.5rem">
+      <input type="text" id="l9-input" placeholder="plaintext word" style="flex:1;max-width:240px;text-transform:uppercase">
+      <button class="btn btn-submit" style="border-color:#a02020;color:var(--danger)" onclick="l9Check()">[ submit ]</button>
+    </div>
+    <div class="hint-box" id="l9-hint">The same word is being encoded — only the shift changes. Watch the decoded output change as the shift rotates. The answer is always readable if you watch.</div>
+    <button class="btn" onclick="l9Hint()" style="margin-top:10px">[ hint ]</button>`
+  });
+  l9StartCycle();
+}
+let l9HintVisible=false;
+function l9Hint(){ l9HintVisible=!l9HintVisible; const h=document.getElementById('l9-hint'); if(h) h.className='hint-box'+(l9HintVisible?' show':''); }
+
+function l9StartCycle(){
+  l9UpdateDisplay();
+  l9Elapsed=0;
+  clearInterval(l9Interval);
+  l9Interval=setInterval(()=>{
+    l9Elapsed+=100;
+    const pct=Math.max(0,100-(l9Elapsed/L9_WINDOW)*100);
+    const bar=document.getElementById('l9-bar'); if(bar) bar.style.width=pct+'%';
+    if(l9Elapsed>=L9_WINDOW){
+      l9ShiftIdx=(l9ShiftIdx+1)%L9_SHIFTS.length;
+      l9Elapsed=0;
+      l9UpdateDisplay();
+    }
+  },100);
+}
+function l9UpdateDisplay(){
+  const s=L9_SHIFTS[l9ShiftIdx];
+  const enc=cEncode(L9_ANSWER,s);
+  const el1=document.getElementById('l9-cipher'); if(el1) el1.textContent=enc;
+  const el2=document.getElementById('l9-shift'); if(el2) el2.textContent=s;
+  const el3=document.getElementById('l9-decoded');
+  if(el3) el3.textContent=cDecode(enc,s);
+}
+function l9Check(){
+  const v=(document.getElementById('l9-input').value||'').toUpperCase().trim();
+  if(v===L9_ANSWER){
+    clearInterval(l9Interval); l9Active=false;
+    setFb(9,'> Plaintext identified. Dynamic cipher defeated.','ok');
+    setTimeout(()=>winLevel('danger','DECIPHERED','Dynamic key cracked. Plaintext: '+L9_ANSWER+'.',L9_ANSWER,'danger',''),600);
+  } else {
+    setFb(9,'> Wrong. The key keeps rotating.','err');
+    clearInterval(l9Interval); l9Active=false;
+    bootBack(9,'Cipher submission failure. Checkpoint rollback.');
+  }
+}
+
+/* ====================== LEVEL 10 ====================== */
+const GAUNTLET_STAGES = ['binary','morse','sequence'];
+const G_BINARY = {bits:[1,0,1,1],answer:11};
+const G_MORSE_WORD = 'KEY';
+const G_SEQ = {terms:[2,4,8,16,32],answer:64};
+let gStage=0, gLocked=false;
+
+function initL10(){
+  gStage=0; gLocked=false;
+  buildTerminal(10,{
+    titlebar:'Final Gauntlet — Multi-Lock Override',
+    badge:'Level 10 — FINAL', badgeClass:'danger', theme:'danger-theme',
+    body:`
+    <p class="prompt">Three locks stand between you and full system access. Each must be solved <span class="dng">in sequence</span>. One mistake resets everything.</p>
+    <div class="gauntlet-stage" id="g-stages">
+      <div class="g-pip active" id="gp-0">01 · BINARY</div>
+      <div class="g-pip" id="gp-1">02 · MORSE</div>
+      <div class="g-pip" id="gp-2">03 · SEQUENCE</div>
+    </div>
+    <div id="g-content"></div>`
+  });
+  gLoadStage(0);
+}
+
+function gUpdatePips(){
+  GAUNTLET_STAGES.forEach((_,i)=>{
+    const p=document.getElementById('gp-'+i); if(!p)return;
+    p.className='g-pip'+(i<gStage?' done':i===gStage?' active':'');
+  });
+}
+
+function gLoadStage(s){
+  gStage=s; gUpdatePips();
+  const cont=document.getElementById('g-content');
+  if(!cont)return;
+  if(s===0){
+    cont.innerHTML=`
+    <div class="block"><div class="block-header">Stage 01 — Binary</div><div class="block-body">
+      <div style="font-family:'Orbitron',monospace;font-size:22px;letter-spacing:0.3em;color:var(--accent);margin-bottom:6px">${G_BINARY.bits.join(' ')}</div>
+      <div style="font-size:10px;color:var(--muted);letter-spacing:0.1em">positions: 8 · 4 · 2 · 1</div>
+    </div></div>
+    <div class="btn-row" style="align-items:center;margin-bottom:1rem">
+      <input type="number" id="g-bin-input" placeholder="decimal value" style="flex:1;max-width:200px" min="0" max="15">
+      <button class="btn btn-submit" onclick="gCheckBinary()">[ submit ]</button>
+    </div>`;
+  } else if(s===1){
+    cont.innerHTML=`
+    <div class="block"><div class="block-header">Stage 02 — Morse</div><div class="block-body">
+      <div id="g-lamp" style="width:20px;height:20px;border-radius:50%;background:#0d1117;border:1px solid var(--border);margin-bottom:10px;transition:background 0.05s"></div>
+      <div class="morse-display" id="g-morse"></div>
+    </div></div>
+    <div class="morse-btn-row"><button class="morse-play-btn" id="g-play" onclick="gPlayMorse()">[ play signal ]</button></div>
+    <div class="btn-row" style="align-items:center;margin-bottom:1rem">
+      <input type="text" id="g-morse-input" placeholder="decoded word" style="flex:1;max-width:200px;text-transform:uppercase">
+      <button class="btn btn-submit" onclick="gCheckMorse()">[ submit ]</button>
+    </div>`;
+    const disp=document.getElementById('g-morse');
+    G_MORSE_WORD.split('').forEach((ch,ci)=>{
+      if(ci>0){ const sp=document.createElement('div'); sp.className='morse-space'; disp.appendChild(sp); }
+      const cw=document.createElement('div'); cw.className='morse-char';
+      MORSE_MAP[ch].split('').forEach((sym,si)=>{
+        const el=document.createElement('div'); el.className=sym==='-'?'morse-dash':'morse-dot'; el.id='gm-'+ci+'-'+si;
+        cw.appendChild(el);
+      }); disp.appendChild(cw);
+    });
+  } else if(s===2){
+    cont.innerHTML=`
+    <div class="block"><div class="block-header">Stage 03 — Sequence</div><div class="block-body">
+      <div class="seq-display">
+        ${G_SEQ.terms.map(n=>`<span class="seq-num">${n}</span>`).join('<span style="color:var(--muted);font-family:Orbitron,monospace"> · </span>')}
+        <span style="color:var(--muted);font-family:Orbitron,monospace"> · </span>
+        <span class="seq-blank">?</span>
+      </div>
+    </div></div>
+    <div class="btn-row" style="align-items:center;margin-bottom:1rem">
+      <input type="number" id="g-seq-input" placeholder="next value" style="flex:1;max-width:200px">
+      <button class="btn btn-submit" onclick="gCheckSeq()">[ submit ]</button>
+    </div>`;
+  }
+}
+
+let gMorsePlaying=false;
+async function gPlayMorse(){
+  if(gMorsePlaying)return; gMorsePlaying=true;
+  const btn=document.getElementById('g-play'); if(btn) btn.disabled=true;
+  const lamp=document.getElementById('g-lamp');
+  const DOT=120,DASH=320,SYM_GAP=100,LETTER_GAP=350;
+  for(let ci=0;ci<G_MORSE_WORD.length;ci++){
+    if(ci>0) await sleep(LETTER_GAP);
+    const syms=MORSE_MAP[G_MORSE_WORD[ci]].split('');
+    for(let si=0;si<syms.length;si++){
+      if(si>0) await sleep(SYM_GAP);
+      const dur=syms[si]==='-'?DASH:DOT;
+      const el=document.getElementById('gm-'+ci+'-'+si); if(el) el.classList.add('lit');
+      if(lamp){ lamp.style.background='var(--warn)'; lamp.style.boxShadow='0 0 10px rgba(232,160,32,0.6)'; }
+      await sleep(dur);
+      if(el) el.classList.remove('lit');
+      if(lamp){ lamp.style.background='#0d1117'; lamp.style.boxShadow='none'; }
+    }
+  }
+  gMorsePlaying=false; if(btn) btn.disabled=false;
+}
+
+function gFail(msg){ bootBack(10, msg+' Final gauntlet failed. Checkpoint rollback.'); }
+
+function gCheckBinary(){
+  const v=parseInt(document.getElementById('g-bin-input').value);
+  if(v===G_BINARY.answer){ setFb(10,'> Stage 01 cleared.','ok'); setTimeout(()=>gLoadStage(1),700); }
+  else { setFb(10,'> Stage 01 failed.','err'); gFail('Binary incorrect.'); }
+}
+function gCheckMorse(){
+  const v=(document.getElementById('g-morse-input').value||'').toUpperCase().trim();
+  if(v===G_MORSE_WORD){ setFb(10,'> Stage 02 cleared.','ok'); setTimeout(()=>gLoadStage(2),700); }
+  else { setFb(10,'> Stage 02 failed.','err'); gFail('Morse incorrect.'); }
+}
+function gCheckSeq(){
+  const v=parseInt(document.getElementById('g-seq-input').value);
+  if(v===G_SEQ.answer){
+    setFb(10,'> Stage 03 cleared. All locks open.','ok');
+    setTimeout(()=>winLevel('danger','SYSTEM BREACHED','All three gauntlet stages cleared. Full access granted.',null,'danger','[ you win ]'),800);
+  } else {
+    setFb(10,'> Stage 03 failed.','err');
+    gFail('Sequence incorrect.');
+  }
+}
+
+/* ====================== SHARED UTILS ====================== */
+function buildBtnGrid(id, clickFn){
+  const grid=document.getElementById(id); if(!grid)return;
+  grid.innerHTML='';
+  for(let i=0;i<9;i++){
+    const b=document.createElement('div'); b.className='grid-btn'; b.dataset.idx=i;
+    b.addEventListener('click',()=>clickFn(i,b)); grid.appendChild(b);
+  }
+}
+
+/* ====================== LEVEL INIT ROUTER ====================== */
+function initLevel(n){
+  if(n !== 9 && typeof l9Interval !== 'undefined' && l9Interval){
+    clearInterval(l9Interval);
+  }
+  switch(n){
+    case 1:  initL1();  break;
+    case 2:  initL2();  break;
+    case 3:  initL3();  break;
+    case 4:  initL4();  break;
+    case 5:  initL5();  break;
+    case 6:  initL6();  break;
+    case 7:  initL7();  break;
+    case 8:  initL8();  break;
+    case 9:  initL9();  break;
+    case 10: initL10(); break;
+  }
+}
+
+// Start the game at the main menu
+showScreen(0);
+
+</script>
+</body>
+</html>
